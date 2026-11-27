@@ -1,0 +1,9 @@
+# ~/.config/tmux/dev-session
+#!/bin/zsh
+tmux new-session -s air -n proxmox -d 
+tmux send-keys -t air:proxmox 'ssh proxmox -t "tmux attach"' Enter
+tmux new-window -n ubuntu
+tmux send-keys -t air:ubuntu 'ssh ubuntu -t "tmux attach"' Enter
+tmux new-window -n macOS
+tmux select-window -t air:macOS
+tmux attach-session -t air

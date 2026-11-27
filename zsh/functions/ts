@@ -1,0 +1,24 @@
+# ts [name] — create or attach a tmux session.
+# Usage: ts [session-name]
+#   With an argument, the session name is that argument.
+#   Without one, the name is <basename of pwd -P, dots stripped>-<cksum of path>.
+#   Creates the session detached if missing, then attaches (or switches) to it.
+emulate -L zsh
+local name dir
+
+dir="$(pwd -P)"
+if (( $# > 0 )); then
+  name="$1"
+else
+  name="${${dir:t}//./}-$(print -r -- "$dir" | cksum | cut -d' ' -f1)"
+fi
+
+if ! tmux has-session -t "=$name" 2>/dev/null; then
+  TMUX="" tmux new-session -d -s "$name" -c "$dir"
+fi
+
+if [[ -n "$TMUX" ]]; then
+  tmux switch-client -t "=$name"
+else
+  tmux attach-session -t "=$name"
+fi

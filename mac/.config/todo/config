@@ -1,0 +1,16 @@
+# todo.txt CLI configuration
+# Data files live outside the dotfiles repo (they are data, not config).
+
+export TODO_DIR="$HOME/todos"
+export TODO_FILE="$TODO_DIR/todo.txt"
+export DONE_FILE="$TODO_DIR/done.txt"
+export REPORT_FILE="$TODO_DIR/report.txt"
+
+# Default action when running `t` with no args
+export TODOTXT_DEFAULT_ACTION=ls
+
+# Auto-stamp creation date on every add (inserted after any priority)
+export TODOTXT_DATE_ON_ADD=1
+
+# Colours
+export TODOTXT_PRIORITY_ON_SORT=0

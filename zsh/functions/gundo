@@ -1,0 +1,19 @@
+# gundo — undo the last commit, keeping its changes staged.
+# Usage: gundo
+#   Runs `git reset --soft HEAD~1`. Errors if there is no parent commit.
+#   Warns if the undone commit was already pushed to the upstream.
+emulate -L zsh
+local head
+
+if ! git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+  print -u2 "gundo: no parent commit to undo"
+  return 1
+fi
+
+head="$(git log -1 --format='%h %s')"
+git reset --soft HEAD~1
+print -r -- "undone: $head"
+
+if git merge-base --is-ancestor HEAD@{1} '@{u}' 2>/dev/null; then
+  print -u2 "gundo: warning: undone commit was already pushed; fixing the remote needs a force push"
+fi

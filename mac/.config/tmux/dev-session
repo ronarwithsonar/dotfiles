@@ -1,0 +1,11 @@
+# ~/.config/tmux/dev-session
+#!/bin/zsh
+tmux new-session -s main -n proxmox -d
+tmux send-keys -t main:proxmox 'clear && ssh proxmox' Enter
+tmux new-window -t main -n ubuntu
+tmux send-keys -t main:ubuntu 'clear && ssh ubuntu' Enter
+tmux new-window -t main -n cachyOS
+tmux send-keys -t main:cachyOS 'clear && ssh cachyos' Enter
+tmux new-window -t main -n macOS
+tmux select-window -t main:proxmox
+tmux attach-session -t main

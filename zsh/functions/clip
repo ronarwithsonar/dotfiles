@@ -1,0 +1,16 @@
+# clip [file] — copy stdin (or a file's contents) to the Windows clipboard.
+# Usage: clip [file]
+#   With no argument, copies stdin. With a file, copies its contents.
+#   Uses /mnt/c/Windows/System32/clip.exe (WSL).
+emulate -L zsh
+local clip=/mnt/c/Windows/System32/clip.exe
+
+if (( $# > 0 )); then
+  if [[ ! -f "$1" ]]; then
+    print -u2 "clip: no such file: $1"
+    return 1
+  fi
+  "$clip" < "$1"
+else
+  "$clip"
+fi

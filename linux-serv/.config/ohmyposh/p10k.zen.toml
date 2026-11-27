@@ -1,0 +1,89 @@
+"$schema" = "https://raw.githubusercontent.com/JanDeDobbeleer/oh-my-posh/main/themes/schema.json"
+version = 3
+final_space = true
+#console_title_template = '{{ .Shell }} in {{ .Folder }}'
+
+# colours available from -> https://tinyurl.com/3u9x3zce
+
+[palette]
+# Normal
+black = '#0d0c0c'
+red = '#c4746e'
+green = '#8a9a7b'
+yellow = '#c4b28a'
+blue = '#8ba4b0'
+magenta = '#a292a3'
+cyan = '#8ea4a2'
+white = '#C8C093'
+
+# Bright
+b-black = '#a6a69c'
+b-red = '#E46876'
+b-green = '#87a987'
+b-yellow = '#E6C384'
+b-blue = '#7FB4CA'
+b-magenta = '#938AA9'
+b-cyan = '#7AA89F'
+b-white = '#c5c9c5'
+
+[[blocks]]
+type = 'prompt'
+alignment = 'left'
+
+  [[blocks.segments]]
+  type = 'session'
+  style = 'plain'
+  template = '@{{ .UserName }} '
+  foreground = 'p:b-green'
+
+  [[blocks.segments]]
+  type = 'text'
+  style = 'plain'
+  template = '→'
+  foreground = 'p:b-white'
+
+  [[blocks.segments]]
+  type = 'path'
+  style = 'plain'
+  template = ' {{ .Path }} '
+  foreground = 'p:b-yellow'
+
+    [blocks.segments.properties]
+    style= 'folder'
+
+  [[blocks.segments]]
+  type = 'git'
+  style = 'plain'
+  template = '/ <p:magenta>git(</>{{ .HEAD }}<p:magenta>)</> '
+  foreground = 'p:b-white'
+
+    [blocks.segments.properties]
+    branch_icon = ''
+
+#[[blocks]]
+#  type = 'prompt'
+#  alignment = 'left'
+#  newline = true
+
+  [[blocks.segments]]
+    type = 'text'
+    style = 'plain'
+    foreground_templates = [
+      "{{if gt .Code 0}}p:red{{end}}",
+      "{{if eq .Code 0}}p:white{{end}}",
+    ]
+    background = 'transparent'
+    template = '❯'
+
+  [transient_prompt]
+  foreground_templates = [
+    "{{if gt .Code 0}}p:red{{end}}",
+    "{{if eq .Code 0}}p:white{{end}}",
+  ]
+  background = 'transparent'
+  template = '❯ '
+
+  [secondary_prompt]
+  foreground = 'p:white'
+  background = 'transparent'
+  template = '❯❯ '

@@ -1,0 +1,67 @@
+tap "nikitabobko/tap", trusted: true
+tap "smittytone/smittytone", trusted: true
+# Open-source, cross-platform JavaScript runtime environment
+# Powerful, lightweight programming language
+# Package manager for the Lua programming language
+# Deep clean and optimize your Mac
+brew "mole"
+# Ambitious Vim-fork focused on extensibility and agility
+# Powerful, clean, object-oriented scripting language
+# Organize software neatly under a single directory tree (e.g. /usr/local)
+brew "stow"
+# Opinionated Lua code formatter
+# Terminal multiplexer
+# Parser generator tool
+# mouseless terminal interaction
+# AeroSpace is an i3-like tiling window manager for macOS
+cask "nikitabobko/tap/aerospace"
+# GPU-accelerated cross-platform terminal emulator and multiplexer
+cask "wezterm@nightly" # nightly: MACOS_FORCE_SQUARE_CORNERS (wezterm.lua)
+# Menu bar tool to limit maximum charging percentage
+cask "aldente"
+# Android SDK component
+cask "android-platform-tools"
+# Compact TeX distribution as alternative to the full TeX Live / MacTeX
+cask "basictex"
+# Display management tool
+cask "betterdisplay"
+# Desktop password and login vault
+cask "bitwarden"
+# Prevents your sleeping computer from connecting to Bluetooth accessories
+cask "bluesnooze"
+# Volume booster and equaliser software
+cask "boom-3d"
+# Web browser
+cask "firefox@developer-edition"
+cask "font-caskaydia-cove-nerd-font"
+cask "font-meslo-lg-nerd-font"
+# Menu bar manager
+cask "jordanbaird-ice"
+# Keyboard customiser
+cask "karabiner-elements"
+# Software for Logitech devices
+cask "logi-options+"
+# Clipboard manager
+cask "maccy"
+# Knowledge base that works on top of a local folder of plain text Markdown files
+cask "obsidian"
+# A command-line tool to build PDFs from JPEG, PNG, WebP, TIFF and BMP images
+cask "smittytone/smittytone/pdfmaker"
+# Toolbox companion for QMK Firmware
+cask "qmk-toolbox"
+# Control your tools with a few keystrokes
+cask "raycast"
+# Move and resize windows using keyboard shortcuts or snap areas
+cask "rectangle"
+# Music streaming service
+cask "spotify"
+# Sync and backup service to Synology NAS drives
+cask "synology-drive"
+# Customizable email client
+cask "thunderbird"
+# Google Chromium, sans integration with Google
+cask "ungoogled-chromium"
+# Multimedia player
+cask "vlc"
+# Video communication and virtual meeting platform
+cask "zoom"

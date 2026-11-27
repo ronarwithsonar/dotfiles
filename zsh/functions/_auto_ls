@@ -1,0 +1,3 @@
+# _auto_ls — chpwd hook body: list the directory on every cd.
+# Registered via add-zsh-hook in conf.d/20-functions.zsh.
+eza -a --color=always --group-directories-first --icons=always

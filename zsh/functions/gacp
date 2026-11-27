@@ -1,0 +1,57 @@
+# gacp [-n] [-f] <message...> — stage all, commit and push.
+# Usage: gacp [-n] [-f] <message...>
+#   -n  dry run: show `git status --short` and the target branch, change nothing.
+#   -f  required to push to main/master.
+emulate -L zsh
+local dry=0 force=0 msg branch
+
+while getopts "nfh" opt; do
+  case $opt in
+    n) dry=1 ;;
+    f) force=1 ;;
+    h) print -u2 "usage: gacp [-n] [-f] <message...>"; return 0 ;;
+    *) print -u2 "usage: gacp [-n] [-f] <message...>"; return 1 ;;
+  esac
+done
+shift $((OPTIND - 1))
+
+if (( $# == 0 )); then
+  print -u2 "gacp: no commit message"
+  return 1
+fi
+msg="$*"
+
+branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null)" || {
+  print -u2 "gacp: not a git repository"
+  return 1
+}
+
+if [[ "$branch" == "HEAD" ]]; then
+  print -u2 "gacp: detached HEAD"
+  return 1
+fi
+
+if (( dry )); then
+  git status --short
+  print -r -- "branch: $branch"
+  return 0
+fi
+
+if [[ "$branch" == "main" || "$branch" == "master" ]] && (( ! force )); then
+  print -u2 "gacp: refusing to push to $branch without -f"
+  return 1
+fi
+
+if [[ -z "$(git status --porcelain)" ]]; then
+  print "nothing to commit"
+  return 0
+fi
+
+git status --short
+git add -A && git commit -m "$msg" || return 1
+
+if git rev-parse --abbrev-ref '@{u}' >/dev/null 2>&1; then
+  git push
+else
+  git push -u origin "$branch"
+fi

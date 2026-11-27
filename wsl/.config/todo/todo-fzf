@@ -1,0 +1,228 @@
+#!/usr/bin/env bash
+# todo-fzf — interactive todo.txt CRUD manager built on todo.sh + fzf.
+#
+# Bound to `prefix + o` in tmux (runs inside a display-popup). The list pane is
+# the live todo.txt; the preview pane reflows long/intricate tasks and breaks
+# out their priority, +projects, @contexts and key:value metadata so entries
+# stay readable even when they get dense.
+#
+# Keys (shown in the header):
+#   enter  complete task             ctrl-a  add task (guided)
+#   ctrl-e edit description only      ctrl-p  set/clear priority
+#   ctrl-x delete task                ctrl-r  reload
+#   ctrl-o browse done.txt            ctrl-w  toggle wip
+#   ctrl-v toggle preview
+#
+# WIP: marking a task as in-progress appends the `wip:1` metadata tag, the same
+# signal the dracula-todo.sh tmux status plugin watches for (its regex is
+# `/(^| )wip:1( |$)/`). Only one task carries wip:1 at a time — toggling onto a
+# new task clears it from the rest. The active WIP task is prefixed with ▶️.
+#
+# On launch it runs `todo.sh archive` to sweep completed (x) tasks into
+# done.txt, so the active list only ever shows open tasks. Completing a task
+# (enter) auto-archives it too. The script re-invokes itself for each fzf
+# action ($0 _<verb> {}); all state lives in the todo.txt / done.txt files.
+
+set -euo pipefail
+
+CFG="${TODOTXT_CFG:-$HOME/.config/todo/config}"
+DONE="${DONE_FILE:-$HOME/todos/done.txt}"
+# `todo.sh -d <cfg>` is the base invocation; -p (plain) is added where we parse.
+TODO=(todo.sh -d "$CFG")
+
+# --- helpers ---------------------------------------------------------------
+
+strip_ansi() { sed $'s/\x1b\\[[0-9;]*m//g'; }
+
+# Extract the leading task id from a selected fzf line (ignores the ▶️ wip marker).
+line_id() { printf '%s' "$1" | strip_ansi | sed 's/^▶️ //' | awk '{print $1}'; }
+
+# The plain text of a task (everything after the id), for editing/preview.
+# NB: no early `exit` here — reading todo.sh's full output avoids a SIGPIPE that
+# would otherwise surface under `set -euo pipefail` (todo.sh dies on the closed
+# pipe). Output is small, so draining it is cheap.
+task_text() {
+  "${TODO[@]}" -p ls | awk -v id="$1" '$1==id { $1=""; sub(/^ /,""); print }'
+}
+
+# Strip a leading "(A) " priority and "YYYY-MM-DD " creation date, leaving just
+# the description. Mirrors todo.sh's own priAndDateExpr so `replace` can re-add
+# the preserved priority/date itself.
+strip_prefix() {
+  printf '%s' "$1" | sed 's/^\(([A-Z]) \)\{0,1\}\([0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\} \)\{0,1\}//'
+}
+
+# --- list source -----------------------------------------------------------
+
+# Numbered task list: drop the "--\nTODO: x of y" summary, any completed (x)
+# tasks (they live in done.txt after archive), and blank/whitespace-only lines.
+# The active WIP task (one carrying wip:1) gets a ▶️ prefix, mirroring the
+# marker dracula-todo.sh uses in the tmux status bar.
+list() {
+  # grep exits 1 when nothing survives the filter (empty list); `|| true` stops
+  # pipefail turning that into a failed fzf reload.
+  "${TODO[@]}" -p ls | sed '/^--$/,$d' | { grep -vE '^[0-9]+ +x ' || true; } | { grep -vE '^[0-9]+ *$' || true; } \
+    | awk '{ w = ($0 ~ /(^| )wip:1( |$)/) ? "▶️ " : ""; gsub(/^[0-9]+ /, w "&"); print }'
+}
+
+# --- preview ---------------------------------------------------------------
+
+preview() {
+  local plain id text width
+  plain=$(printf '%s' "$1" | strip_ansi | sed 's/^▶️ //')
+  [ -z "$plain" ] && { echo "No task selected."; return; }
+  id=${plain%% *}
+  text=${plain#* }
+  width=${FZF_PREVIEW_COLUMNS:-60}
+
+  printf 'Task #%s\n\n' "$id"
+  printf '%s\n\n' "$text" | fold -s -w "$width"
+
+  local pri proj ctx meta
+  pri=$(grep -oE '^\([A-Z]\)' <<<"$text" || true)
+  proj=$(grep -oE '\+[^[:space:]]+' <<<"$text" | tr '\n' ' ' || true)
+  ctx=$(grep -oE '@[^[:space:]]+' <<<"$text" | tr '\n' ' ' || true)
+  meta=$(grep -oE '[[:alnum:]]+:[^[:space:]]+' <<<"$text" | tr '\n' ' ' || true)
+
+  [ -n "$pri" ]  && printf 'Priority : %s\n' "$pri"
+  [ -n "$proj" ] && printf 'Projects : %s\n' "$proj"
+  [ -n "$ctx" ]  && printf 'Contexts : %s\n' "$ctx"
+  [ -n "$meta" ] && printf 'Metadata : %s\n' "$meta"
+  grep -qE '(^| )wip:1( |$)' <<<"$text" && printf 'WIP      : ▶️ in progress\n'
+}
+
+# --- CRUD actions (called from fzf binds) ----------------------------------
+
+add_task() {
+  local desc p
+  read -r -p "Task: " desc
+  [ -z "$desc" ] && return
+  read -r -p "Priority (A-Z, Enter = none): " p
+  if [ -n "$p" ]; then
+    p=$(printf '%s' "$p" | tr '[:lower:]' '[:upper:]' | cut -c1)
+    "${TODO[@]}" add "($p) $desc"   # creation date auto-added via config
+  else
+    "${TODO[@]}" add "$desc"
+  fi
+}
+
+edit_task() {
+  local id desc tmp new
+  id=$(line_id "$1"); [ -z "$id" ] && return
+  # Edit only the description in $EDITOR (portable prefill; bash 3.2 has no
+  # `read -i`). replace() preserves the existing priority and creation date
+  # because the replacement text carries no leading priority/date.
+  desc=$(strip_prefix "$(task_text "$id")")
+  tmp=$(mktemp "${TMPDIR:-/tmp}/todo-edit.XXXX")
+  printf '%s\n' "$desc" > "$tmp"
+  "${EDITOR:-vi}" "$tmp"
+  new=$(sed -e 's/[[:space:]]*$//' "$tmp" | head -1)
+  rm -f "$tmp"
+  [ -n "$new" ] && [ "$new" != "$desc" ] && "${TODO[@]}" replace "$id" "$new"
+}
+
+toggle_done() {
+  local id; id=$(line_id "$1"); [ -z "$id" ] && return
+  "${TODO[@]}" do "$id" >/dev/null
+}
+
+del_task() {
+  local id; id=$(line_id "$1"); [ -z "$id" ] && return
+  "${TODO[@]}" -f del "$id" >/dev/null
+}
+
+set_pri() {
+  local id p; id=$(line_id "$1"); [ -z "$id" ] && return
+  read -r -p "Priority for #$id (A-Z, blank clears): " p
+  if [ -z "$p" ]; then
+    "${TODO[@]}" -f depri "$id" >/dev/null
+  else
+    p=$(printf '%s' "$p" | tr '[:lower:]' '[:upper:]')
+    "${TODO[@]}" pri "$id" "$p" >/dev/null
+  fi
+}
+
+# Toggle the wip:1 tag (single WIP). Marking a task appends `wip:1` and clears it
+# from every other open task; toggling on the current WIP task removes the tag.
+# `replace` re-adds the preserved priority/creation date, so the wip token is the
+# only thing that changes.
+toggle_wip() {
+  local id text has new
+  id=$(line_id "$1"); [ -z "$id" ] && return
+  text=$(task_text "$id")
+  has=$(grep -qE '(^| )wip:1( |$)' <<<"$text" && echo 1 || true)
+
+  if [ -n "$has" ]; then
+    new=$(printf '%s' "$text" | sed -E 's/(^| )wip:1( |$)/ /')
+    new=$(printf '%s' "$new" | sed -E 's/[[:space:]]+$//')
+    "${TODO[@]}" replace "$id" "$new" >/dev/null
+    return
+  fi
+
+  # Clear any existing WIP elsewhere so only this task is in progress.
+  while read -r id_ other; do
+    [ -z "$id_" ] && continue
+    grep -qE '(^| )wip:1( |$)' <<<"$other" || continue
+    new=$(printf '%s' "$other" | sed -E 's/(^| )wip:1( |$)/ /')
+    new=$(printf '%s' "$new" | sed -E 's/[[:space:]]+$//')
+    "${TODO[@]}" replace "$id_" "$new" >/dev/null
+  done < <(list | sed 's/^▶️ //')
+
+  "${TODO[@]}" replace "$id" "$text wip:1" >/dev/null
+}
+
+# --- done.txt browser ------------------------------------------------------
+
+# Read-only fzf over completed tasks. Numbered so the preview reflow works the
+# same as the active list; esc/q returns to the caller's list.
+done_view() {
+  local self="$1"
+  [ -s "$DONE" ] || { echo "No completed tasks yet. Press any key."; read -r -n1 -s; return; }
+  grep -nvE '^[[:space:]]*$' "$DONE" | sed 's/:/ /' | fzf --ansi --reverse --no-sort --cycle \
+    --prompt='done> ' \
+    --header='completed tasks — esc to return' \
+    --preview="$self _preview {}" \
+    --preview-window='down,45%,wrap,border-top' || true
+}
+
+# --- main fzf loop ---------------------------------------------------------
+
+main() {
+  if ! command -v todo.sh >/dev/null 2>&1; then
+    echo "todo.sh not found — install the todo-txt package." >&2
+    read -r -n1 -s
+    exit 1
+  fi
+  # Sweep completed tasks into done.txt so the active list stays clean.
+  "${TODO[@]}" archive >/dev/null 2>&1 || true
+  local self="$0"
+  list | fzf --ansi --reverse --no-sort --cycle \
+    --prompt='todo> ' \
+    --header='enter:complete  ^a:add  ^e:edit  ^p:pri  ^x:del  ^w:wip  ^o:done  ^r:reload  ^v:preview' \
+    --preview="$self _preview {}" \
+    --preview-window='down,45%,wrap,border-top' \
+    --bind "enter:execute-silent($self _do {})+reload($self _list)" \
+    --bind "ctrl-a:execute($self _add)+reload($self _list)" \
+    --bind "ctrl-e:execute($self _edit {})+reload($self _list)" \
+    --bind "ctrl-p:execute($self _pri {})+reload($self _list)" \
+    --bind "ctrl-w:execute($self _wip {})+reload($self _list)" \
+    --bind "ctrl-x:execute($self _del {})+reload($self _list)" \
+    --bind "ctrl-r:reload($self _list)" \
+    --bind "ctrl-o:execute($self _done)+reload($self _list)" \
+    --bind 'ctrl-v:toggle-preview'
+}
+
+# --- dispatch --------------------------------------------------------------
+
+case "${1:-}" in
+  _list)    list ;;
+  _preview) preview "${2:-}" ;;
+  _add)     add_task ;;
+  _edit)    edit_task "${2:-}" ;;
+  _do)      toggle_done "${2:-}" ;;
+  _del)     del_task "${2:-}" ;;
+  _pri)     set_pri "${2:-}" ;;
+  _wip)     toggle_wip "${2:-}" ;;
+  _done)    done_view "$0" ;;
+  *)        main ;;
+esac
