@@ -55,6 +55,9 @@ return {
     words = {},
     gitbrowse = {},
     lazygit = {},
+    -- Images + ```mermaid blocks in markdown (WezTerm: shown in a float on the cursor's block).
+    -- Needs mmdc + magick, installed only on mac/gaming (home.nix); elsewhere stays off.
+    image = { enabled = vim.fn.executable 'magick' == 1 },
   },
   -- Global keymaps for snacks features
   keys = {

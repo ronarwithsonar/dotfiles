@@ -78,6 +78,10 @@
     # Linux only (Mac: Apple's clang + unzip). nvim-treesitter compiles parsers with cc;
     # Mason unpacks tools with unzip. A fresh Ubuntu (Daisy-PC) has neither.
     gcc unzip
+  ] ++ lib.optionals (lib.elem host [ "mac" "gaming" ]) [
+    # Mermaid diagrams in nvim (snacks.nvim `image`): mmdc renders, magick converts.
+    # Only the machines with a graphical terminal (WezTerm); mermaid-cli pulls in Chromium (~300 MB).
+    mermaid-cli imagemagick
   ];
   # tmux (binary, config, plugins): tmux.nix
 }
