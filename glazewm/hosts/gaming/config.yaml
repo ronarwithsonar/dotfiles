@@ -415,3 +415,8 @@ keybindings:
   # CHANGED: fullscreen first, while the game is definitely focused.
   - commands: ['set-fullscreen', 'move --workspace 10', 'focus --workspace 10']
     bindings: ['alt+shift+0']
+  # ADDED: send the focused window to the terminal workspace ('11').
+  # Two hops via '12', as in the WezTerm window rule
+  # (toggle_workspace_on_refocus).
+  - commands: ['move --workspace 12', 'move --workspace 11', 'focus --workspace 11']
+    bindings: ['alt+shift+t']
